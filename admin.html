@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>🏆 Tournament Admin Panel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{margin:0;font-family:'Segoe UI',sans-serif;background:#eef2f7}
+.title{background:linear-gradient(90deg,#1e293b,#0f172a);color:white;padding:18px;text-align:center;font-size:22px;font-weight:bold}
+.card{background:white;margin:15px;padding:18px;border-radius:12px;box-shadow:0 6px 16px rgba(0,0,0,0.08)}
+h2{margin-top:0;color:#1e293b}
+input,select,button{padding:8px;border-radius:6px;border:1px solid #cbd5e1;margin:4px 0}
+button{background:#2563eb;color:white;border:none;cursor:pointer}
+button:hover{opacity:.9}
+.flex{display:flex;gap:10px;flex-wrap:wrap}
+.team-item,.sport-item{display:flex;align-items:center;gap:8px;background:#f1f5f9;padding:6px 10px;border-radius:20px}
+.table{width:100%;border-collapse:collapse;margin-top:10px}
+.table th,.table td{border:1px solid #e2e8f0;padding:8px;text-align:center}
+.small-btn{padding:4px 8px;font-size:12px}
+.export-btn{background:#16a34a;margin-bottom:10px}
+.reset-btn{background:#dc2626}
+</style>
+</head>
+<body>
+
+<h1 class="title">🏆 Tournament Admin Dashboard</h1>
+
+<!-- TEAM MANAGEMENT -->
+<div class="card">
+<h2>👥 Manage Teams</h2>
+<input type="text" id="teamName" placeholder="Team Name">
+<input type="text" id="teamTag" placeholder="Tagline">
+<button onclick="saveTeam()">Save Team</button>
+<button class="reset-btn" onclick="resetTeams()">Reset All Teams</button>
+<div id="teamList" class="flex"></div>
+</div>
+
+<!-- SPORTS MANAGEMENT -->
+<div class="card">
+<h2>🏅 Manage Sports</h2>
+<input type="text" id="sportName" placeholder="Sport Name">
+<button onclick="saveSport()">Save Sport</button>
+<button class="reset-btn" onclick="resetSports()">Reset All Sports</button>
+<div id="sportList" class="flex"></div>
+</div>
+
+<!-- MATCH ENTRY -->
+<div class="card">
+<h2>⚔ Enter Match Result</h2>
+<select id="matchSport"></select>
+<select id="teamA"></select>
+<input type="number" id="scoreA" placeholder="Score A">
+<b>VS</b>
+<input type="number" id="scoreB" placeholder="Score B">
+<select id="teamB"></select>
+<button onclick="saveMatch()">Save Match</button>
+</div>
+
+<!-- SINGLE POINT ENTRY -->
+<div class="card">
+<h2>🎯 Single Team Points</h2>
+<select id="singleSport"></select>
+<select id="singleTeam"></select>
+<input type="number" id="singlePoints" placeholder="Points">
+<select id="singleResult">
+<option value="Win">Win</option>
+<option value="Runner1">Runner Up 1</option>
+<option value="Runner2">Runner Up 2</option>
+</select>
+<button onclick="saveSingle()">Save Entry</button>
+</div>
+
+<!-- RECENT ENTRIES -->
+<div class="card">
+<h2>📋 Recent Entries</h2>
+<button class="export-btn" onclick="exportToExcel()">📥 Export Tournament Result</button>
+<button class="reset-btn" onclick="resetEntries()">Reset All Entries</button>
+<div id="entriesTable"></div>
+</div>
+
+<script>
+let teams = JSON.parse(localStorage.getItem("teams"))||[];
+let sports = JSON.parse(localStorage.getItem("sports"))||["Cricket","Football"];
+let entries = JSON.parse(localStorage.getItem("entries"))||[];
+
+/* TEAM */
+function saveTeam(){
+ const name=teamName.value.trim();
+ if(!name) return;
+ teams.push({name});
+ localStorage.setItem("teams",JSON.stringify(teams));
+ teamName.value="";
+ renderTeams(); updateDropdowns();
+}
+function renderTeams(){
+ teamList.innerHTML=teams.map((t,i)=>`
+ <div class="team-item">
+ ${t.name}
+ <button class="small-btn" onclick="deleteTeam(${i})">❌</button>
+ </div>`).join("");
+}
+function deleteTeam(i){
+ teams.splice(i,1);
+ localStorage.setItem("teams",JSON.stringify(teams));
+ renderTeams(); updateDropdowns();
+}
+function resetTeams(){
+ if(confirm("Delete ALL teams?")){
+ teams=[];
+ localStorage.removeItem("teams");
+ renderTeams(); updateDropdowns();
+ }
+}
+
+/* SPORTS */
+function saveSport(){
+ const name=sportName.value.trim();
+ if(!name) return;
+ sports.push(name);
+ localStorage.setItem("sports",JSON.stringify(sports));
+ sportName.value="";
+ renderSports(); updateDropdowns();
+}
+function renderSports(){
+ sportList.innerHTML=sports.map((s,i)=>`
+ <div class="sport-item">
+ ${s}
+ <button class="small-btn" onclick="deleteSport(${i})">❌</button>
+ </div>`).join("");
+}
+function deleteSport(i){
+ sports.splice(i,1);
+ localStorage.setItem("sports",JSON.stringify(sports));
+ renderSports(); updateDropdowns();
+}
+function resetSports(){
+ if(confirm("Delete ALL sports?")){
+ sports=[];
+ localStorage.removeItem("sports");
+ renderSports(); updateDropdowns();
+ }
+}
+
+/* DROPDOWNS */
+function updateDropdowns(){
+ const teamOpts=teams.map(t=>`<option>${t.name}</option>`).join("");
+ teamA.innerHTML=teamOpts; teamB.innerHTML=teamOpts; singleTeam.innerHTML=teamOpts;
+ const sportOpts=sports.map(s=>`<option>${s}</option>`).join("");
+ matchSport.innerHTML=sportOpts; singleSport.innerHTML=sportOpts;
+}
+
+/* MATCH */
+function saveMatch(){
+ if(teamA.value===teamB.value) return alert("Teams must differ");
+ const date=new Date().toLocaleString();
+ entries.unshift({type:"match",sport:matchSport.value,teamA:teamA.value,teamB:teamB.value,scoreA:scoreA.value,scoreB:scoreB.value,date});
+ localStorage.setItem("entries",JSON.stringify(entries));
+ scoreA.value="";scoreB.value="";
+ renderEntries();
+}
+
+/* SINGLE */
+function saveSingle(){
+ const date=new Date().toLocaleString();
+ entries.unshift({type:"single",sport:singleSport.value,team:singleTeam.value,points:singlePoints.value,result:singleResult.value,date});
+ localStorage.setItem("entries",JSON.stringify(entries));
+ singlePoints.value="";
+ renderEntries();
+}
+
+/* TABLE */
+function renderEntries(){
+ entriesTable.innerHTML=`<table class="table">
+ <tr><th>Type</th><th>Sport</th><th>Details</th><th>Date</th></tr>`+
+ entries.map(e=>`
+ <tr>
+ <td>${e.type}</td>
+ <td>${e.sport}</td>
+ <td>${e.type==="match"?`${e.teamA} (${e.scoreA}) vs ${e.teamB} (${e.scoreB})`:`${e.team} - ${e.points} pts (${e.result})`}</td>
+ <td>${e.date}</td>
+ </tr>`).join("")+"</table>";
+}
+
+/* RESET ENTRIES */
+function resetEntries(){
+ if(confirm("Delete ALL recent entries?")){
+ entries=[];
+ localStorage.removeItem("entries");
+ renderEntries();
+ }
+}
+
+/* EXPORT */
+function exportToExcel(){
+ if(entries.length===0){alert("No entries to export");return;}
+ let table=`<table border="1">
+ <tr><th>Type</th><th>Sport</th><th>Team A</th><th>Score A</th>
+ <th>Team B</th><th>Score B</th><th>Team</th><th>Points</th><th>Result</th><th>Date</th></tr>`;
+ entries.forEach(e=>{
+ if(e.type==="match"){
+ table+=`<tr><td>Match</td><td>${e.sport}</td>
+ <td>${e.teamA}</td><td>${e.scoreA}</td>
+ <td>${e.teamB}</td><td>${e.scoreB}</td>
+ <td>-</td><td>-</td><td>-</td><td>${e.date}</td></tr>`;
+ } else {
+ table+=`<tr><td>Single</td><td>${e.sport}</td>
+ <td>-</td><td>-</td><td>-</td><td>-</td>
+ <td>${e.team}</td><td>${e.points}</td><td>${e.result}</td><td>${e.date}</td></tr>`;
+ }
+ });
+ table+="</table>";
+ let blob=new Blob([table],{type:"application/vnd.ms-excel"});
+ let link=document.createElement("a");
+ link.href=URL.createObjectURL(blob);
+ link.download="Tournament_Result.xls";
+ link.click();
+}
+
+/* INIT */
+renderTeams();
+renderSports();
+updateDropdowns();
+renderEntries();
+</script>
+</body>
+</html>
